@@ -861,15 +861,15 @@ class GraphQLDomain(Domain):
     object_types: ClassVar[dict[str, ObjType]] = {
         "directive": ObjType("directive", "directive"),
         "enum": ObjType("enum", "enum"),
-        "enum:value": ObjType("enum-value", "enum"),
+        "enum:value": ObjType("enum-value", "enum", "enum:value"),
         "input": ObjType("input", "input"),
-        "input:field": ObjType("input-field", "input"),
+        "input:field": ObjType("input-field", "input", "input:field"),
         "interface": ObjType("interface", "interface"),
-        "interface:field": ObjType("interface-field", "interface"),
+        "interface:field": ObjType("interface-field", "interface", "interface:field"),
         "scalar": ObjType("scalar", "scalar"),
         "schema": ObjType("schema", "schema"),
         "type": ObjType("type", "type"),
-        "type:field": ObjType("type-field", "type"),
+        "type:field": ObjType("type-field", "type", "type:field"),
         "union": ObjType("union", "union"),
     }
 
@@ -930,6 +930,14 @@ class GraphQLDomain(Domain):
                 if entry.docname == docname:
                     del type_data[fullname]
 
+    def get_full_qualified_name(self, node: Element) -> str | None:
+        """Qualify local and intersphinx references using the current or default schema."""
+        target = node.get("reftarget")
+        schema_name = node.get("gql:schema") or DEFAULT_SCHEMA_NAME
+        if not target or target.startswith(f"{schema_name}."):
+            return None
+        return f"{schema_name}.{target}"
+
     def resolve_xref(
         self,
         env: BuildEnvironment,
@@ -941,19 +949,8 @@ class GraphQLDomain(Domain):
         contnode: Element,
     ) -> nodes.reference | None:
         patterns = [target]
-
-        # If the xref was created in the context of the schema,
-        # allow references to other names in the schema
-        # without needing to specify the name of the schema.
-        schema_name = node.get("gql:schema")
-        if schema_name and not target.startswith(f"{schema_name}."):
-            patterns.append(f"{schema_name}.{target}")
-
-        # If the xref was created outside the context of the schema,
-        # allow references to names in the schema with the default name
-        # without needing to use the name of the schema.
-        if not schema_name and not target.startswith(f"{DEFAULT_SCHEMA_NAME}."):
-            patterns.append(f"{DEFAULT_SCHEMA_NAME}.{target}")
+        if qualified_name := self.get_full_qualified_name(node):
+            patterns.append(qualified_name)
 
         for object_type in self.object_types:
             type_data = self.data[object_type]

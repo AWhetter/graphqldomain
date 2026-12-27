@@ -1,0 +1,1 @@
+Fix intersphinx links to GraphQL enum values and fields on inputs, interfaces and object types.
