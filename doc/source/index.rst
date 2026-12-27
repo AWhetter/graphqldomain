@@ -608,3 +608,17 @@ This will be rendered as:
 
    This can link to :gql:type:`roleschema1.RoleType2`
    but cannot link to :gql:type:`RoleType2`.
+
+
+Linking To Another Project
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+With ``sphinx.ext.intersphinx`` enabled, GraphQL roles look for local objects
+first. To select a specific project, prefix the target with the inventory
+name from ``intersphinx_mapping``. For an inventory named ``api``, the second
+link below refers to the remote field even if a local field has the same name.
+
+.. code-block:: rst
+
+   :gql:type:field:`Product.name`
+   :gql:type:field:`Remote product name <api:Product.name>`

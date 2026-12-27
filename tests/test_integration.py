@@ -51,6 +51,56 @@ def signature_text(soup: bs4.BeautifulSoup):
     return result
 
 
+def test_intersphinx(builder, tmp_path, monkeypatch):
+    builder("intersphinx")
+    inventory = pathlib.Path("_build/html/objects.inv").resolve()
+
+    monkeypatch.chdir(tmp_path)
+    base = "https://example.invalid/api"
+    (tmp_path / "conf.py").write_text(
+        'extensions = ["graphqldomain", "sphinx.ext.intersphinx"]\n'
+        f'intersphinx_mapping = {{"api": ({base!r}, {str(inventory)!r})}}\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "index.rst").write_text(
+        """\
+References
+==========
+
+:gql:enum:value:`Season.WINTER`
+:gql:input:field:`Filter.text`
+:gql:interface:field:`Node.id`
+:gql:type:field:`Remote <api:Product.name>`
+:gql:type:field:`Game.score`
+:gql:type:field:`Product.missing`
+
+.. gql:schema::
+    :name: shop
+
+    :gql:enum:value:`Color.RED`
+
+.. gql:type:: Product
+
+    .. gql:type:field:: name: String
+
+:gql:type:field:`Product.name`
+""",
+        encoding="utf-8",
+    )
+    rebuild()
+    html = (tmp_path / "_build/html/index.html").read_text(encoding="utf-8")
+    soup = bs4.BeautifulSoup(html, "html.parser")
+    links = {a.get_text(): a["href"] for a in soup.select("a.reference")}
+
+    for target in ("Season.WINTER", "Filter.text", "Node.id"):
+        assert links[target] == f"{base}/index.html#{target}"
+    assert links["Remote"] == f"{base}/index.html#Product.name"
+    assert links["Game.score"] == f"{base}/index.html#__gqlschema__.Game.score"
+    assert links["Color.RED"] == f"{base}/index.html#shop.Color.RED"
+    assert links["Product.name"] == "#Product.name"
+    assert "Product.missing" not in links
+
+
 class TestArguments:
     @pytest.fixture(scope="class")
     @classmethod
